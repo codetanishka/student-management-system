@@ -1,9 +1,11 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, Link, useParams } from "react-router-dom";
 import api from "../api/axios";
 
 export default function StudentForm() {
+  const { id } = useParams();
   const navigate = useNavigate();
+  const isEditMode = Boolean(id);
   const [form, setForm] = useState({
     name: "",
     dob: "",
@@ -12,6 +14,29 @@ export default function StudentForm() {
     classId: "",
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isEditMode) return;
+
+    setLoading(true);
+    api
+      .get(`/students/${id}`)
+      .then((res) => {
+        const student = res.data;
+        setForm({
+          name: student.name || "",
+          dob: student.dob
+            ? new Date(student.dob).toISOString().slice(0, 10)
+            : "",
+          email: student.email || "",
+          phone: student.phone || "",
+          classId: student.classId ? String(student.classId) : "",
+        });
+      })
+      .catch(() => setError("Unable to load this student right now."))
+      .finally(() => setLoading(false));
+  }, [id, isEditMode]);
 
   const handleChange = (e) =>
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -19,25 +44,47 @@ export default function StudentForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    await api.post("/students", form);
-    navigate("/");
+    setError("");
+    try {
+      if (isEditMode) {
+        await api.put(`/students/${id}`, form);
+      } else {
+        await api.post("/students", form);
+      }
+      navigate("/");
+    } catch (err) {
+      setError(
+        err?.response?.data?.error || "Unable to save student right now.",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="max-w-lg mx-auto py-10 px-4">
-      <Link
-        to="/"
-        className="text-xs text-gray-400 hover:text-gray-600 mb-6 inline-block"
-      >
+    <div className="app-page app-page--form">
+      <Link to="/" className="app-back-link">
         ← Back to students
       </Link>
 
-      <div className="bg-white border border-gray-100 rounded-xl p-6">
-        <h1 className="text-base font-medium text-gray-800 mb-6">
-          Add new student
-        </h1>
+      <div className="app-panel app-panel--narrow">
+        <div className="app-panel__header app-panel__header--stacked">
+          <div>
+            <span className="app-panel__label">Enrollment</span>
+            <h1 className="app-panel__title">
+              {isEditMode ? "Edit student" : "Add new student"}
+            </h1>
+          </div>
+          <p className="app-panel__description">
+            {isEditMode
+              ? "Update the student profile and class assignment."
+              : "Capture the basic student profile and assign them to a class."}
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        {error ? <div className="app-alert">{error}</div> : null}
+
+        <form onSubmit={handleSubmit} className="app-form">
           {[
             { label: "Full name", name: "name", type: "text", required: true },
             {
@@ -55,8 +102,8 @@ export default function StudentForm() {
               required: true,
             },
           ].map((field) => (
-            <div key={field.name}>
-              <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <div key={field.name} className="app-field">
+              <label className="app-field__label">
                 {field.label}{" "}
                 {field.required && <span className="text-red-400">*</span>}
               </label>
@@ -66,7 +113,7 @@ export default function StudentForm() {
                 value={form[field.name]}
                 onChange={handleChange}
                 required={field.required}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-indigo-400 bg-white text-gray-800"
+                className="app-input"
               />
             </div>
           ))}
@@ -74,9 +121,13 @@ export default function StudentForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-indigo-600 text-white text-sm font-medium py-2.5 rounded-lg hover:bg-indigo-700 mt-2 disabled:opacity-60"
+            className="app-button app-button--primary app-button--block"
           >
-            {loading ? "Saving..." : "Save student"}
+            {loading
+              ? "Saving..."
+              : isEditMode
+                ? "Update student"
+                : "Save student"}
           </button>
         </form>
       </div>

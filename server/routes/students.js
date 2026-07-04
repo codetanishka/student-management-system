@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { PrismaClient } = reqquire("@prisma/client");
+const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 router.get("/", async (req, res) => {
   try {
@@ -19,7 +19,7 @@ router.get("/:id", async (req, res) => {
       where: { id: Number(req.params.id) },
       include: {
         class: true,
-        grades: { includes: { subjects: true } },
+        grades: { include: { subjects: true } },
       },
     });
     res.json(student);
@@ -32,25 +32,6 @@ router.post("/", async (req, res) => {
   try {
     const { name, dob, email, phone, classId } = req.body;
     const student = await prisma.student.create({
-      data: {
-        name,
-        dob: new Date(dob),
-        email,
-        phone,
-        classId: Number(classId),
-      },
-    });
-    res.json(student);
-  } catch (error) {
-    res.status(500).json({ error: error.message });
-  }
-});
-
-router.put("/:id", async (req, res) => {
-  try {
-    const { name, dob, email, phone, classId } = req.body;
-    const student = await prisma.student.update({
-      where: { id: Number(req.params.id) },
       data: {
         name,
         dob: new Date(dob),

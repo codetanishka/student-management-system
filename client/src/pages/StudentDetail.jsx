@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useNavigate, useParams, Link } from "react-router-dom";
 import api from "../api/axios";
 
 function ScoreBadge({ score }) {
@@ -18,7 +18,9 @@ function ScoreBadge({ score }) {
 
 export default function StudentDetail() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [student, setStudent] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     api.get(`/students/${id}`).then((res) => setStudent(res.data));
@@ -38,32 +40,64 @@ export default function StudentDetail() {
     .slice(0, 2)
     .toUpperCase();
 
+  const gradeCount = student.grades?.length || 0;
+
+  const handleDelete = async () => {
+    const confirmed = window.confirm(
+      "Delete this student permanently? This cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      await api.delete(`/students/${id}`);
+      navigate("/");
+    } catch {
+      window.alert("Unable to delete student right now.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
-    <div className="max-w-2xl mx-auto py-10 px-4">
-      <Link
-        to="/"
-        className="text-xs text-gray-400 hover:text-gray-600 mb-6 inline-block"
-      >
+    <div className="app-page app-page--detail">
+      <Link to="/" className="app-back-link">
         ← Back to students
       </Link>
 
-      {/* Profile card */}
-      <div className="bg-white border border-gray-100 rounded-xl p-6 mb-4">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="w-12 h-12 rounded-full bg-indigo-50 text-indigo-700 font-medium text-sm flex items-center justify-center">
-            {initials}
+      <div className="app-panel app-panel--detail">
+        <div className="flex items-center justify-between gap-4 mb-6">
+          <div className="flex items-center gap-4">
+            <div className="app-avatar app-avatar--lg">{initials}</div>
+            <div>
+              <p className="app-panel__label">Student profile</p>
+              <h1 className="app-panel__title">{student.name}</h1>
+              <p className="text-xs text-gray-400">
+                {student.class?.name} · Section {student.class?.section}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-medium text-gray-800">
-              {student.name}
-            </h1>
-            <p className="text-xs text-gray-400">
-              {student.class?.name} · Section {student.class?.section}
-            </p>
+
+          <div className="flex items-center gap-3 flex-wrap justify-end">
+            <Link
+              to={`/students/${id}/edit`}
+              className="app-button app-button--secondary"
+            >
+              Edit
+            </Link>
+            <button
+              type="button"
+              onClick={handleDelete}
+              disabled={deleting}
+              className="app-button app-button--danger"
+            >
+              {deleting ? "Deleting..." : "Delete"}
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="app-detail-grid">
           {[
             { label: "Email", value: student.email || "—" },
             { label: "Phone", value: student.phone || "—" },
@@ -90,18 +124,21 @@ export default function StudentDetail() {
         </div>
       </div>
 
-      {/* Grades card */}
-      <div className="bg-white border border-gray-100 rounded-xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-50">
-          <h2 className="text-sm font-medium text-gray-700">Grades</h2>
+      <div className="app-panel app-panel--detail">
+        <div className="app-panel__header app-panel__header--stacked">
+          <div>
+            <span className="app-panel__label">Academic record</span>
+            <h2 className="app-panel__title">Grades</h2>
+          </div>
+          <span className="app-panel__meta">{gradeCount} entries</span>
         </div>
 
-        {student.grades.length === 0 ? (
+        {gradeCount === 0 ? (
           <div className="py-12 text-center text-sm text-gray-400">
             No grades recorded yet
           </div>
         ) : (
-          <table className="w-full text-sm">
+          <table className="app-table">
             <thead>
               <tr className="bg-gray-50">
                 <th className="text-left px-6 py-2.5 text-xs font-medium text-gray-500">
@@ -118,7 +155,9 @@ export default function StudentDetail() {
             <tbody>
               {student.grades.map((g) => (
                 <tr key={g.id} className="border-t border-gray-50">
-                  <td className="px-6 py-3 text-gray-700">{g.subject.name}</td>
+                  <td className="px-6 py-3 text-gray-700">
+                    {g.subjects?.name || "—"}
+                  </td>
                   <td className="px-6 py-3 text-gray-500">{g.term}</td>
                   <td className="px-6 py-3">
                     <ScoreBadge score={g.score} />
